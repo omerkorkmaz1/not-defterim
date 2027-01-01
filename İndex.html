@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Ömer Notlar">
+    <title>Ömer Not & Çizim & Bütçe</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            padding-bottom: 85px;
+            min-height: 100vh;
+        }
+        header {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 18px 20px 14px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.3px; }
+        .date-badge { font-size: 0.8rem; color: var(--muted); background: var(--card); padding: 4px 10px; border-radius: 12px; }
+
+        .container { padding: 16px; max-width: 600px; margin: 0 auto; }
+        .tab-content { display: none; animation: fadeIn 0.2s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+        input, textarea, select {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 1rem;
+            margin-bottom: 10px;
+            outline: none;
+        }
+        input:focus, textarea:focus { border-color: var(--accent); }
+        button {
+            background: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        button:active { opacity: 0.8; }
+        button.btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+        button.btn-secondary { background: var(--border); color: var(--text); }
+
+        /* Notes */
+        .note-item { position: relative; }
+        .note-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .note-title { font-weight: 600; font-size: 1.05rem; color: var(--accent); }
+        .note-body { font-size: 0.95rem; color: #e2e8f0; white-space: pre-wrap; line-height: 1.4; }
+        .note-date { font-size: 0.75rem; color: var(--muted); margin-top: 8px; }
+
+        /* Drawing Canvas */
+        .canvas-tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .color-picker-group { display: flex; gap: 6px; align-items: center; }
+        .color-dot {
+            width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+        }
+        .color-dot.active { border-color: #fff; transform: scale(1.1); }
+        #drawCanvas {
+            width: 100%;
+            height: 360px;
+            background: #ffffff;
+            border-radius: 14px;
+            touch-action: none;
+            display: block;
+            border: 2px solid var(--border);
+        }
+        .saved-drawings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+        .drawing-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px; text-align: center; }
+        .drawing-card img { width: 100%; border-radius: 8px; background: #fff; margin-bottom: 6px; }
+
+        /* Expenses */
+        .summary-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .sum-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            padding: 14px;
+            border-radius: 14px;
+            text-align: center;
+        }
+        .sum-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+        .sum-val { font-size: 1.25rem; font-weight: 700; }
+        .expense-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .expense-row:last-child { border-bottom: none; }
+        .exp-info { display: flex; flex-direction: column; }
+        .exp-title { font-weight: 600; font-size: 0.95rem; }
+        .exp-cat { font-size: 0.75rem; color: var(--muted); }
+        .exp-right { display: flex; align-items: center; gap: 10px; }
+        .exp-amount { font-weight: 700; color: var(--danger); }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+            z-index: 100;
+        }
+        .nav-item {
+            background: none;
+            color: var(--muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.75rem;
+            padding: 4px 16px;
+        }
+        .nav-item.active { color: var(--accent); }
+        .nav-icon { font-size: 1.3rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>✨ Not Defterim</h1>
+    <div class="date-badge" id="todayDate"></div>
+</header>
+
+<div class="container">
+    <!-- 1. NOTLAR SEKMESİ -->
+    <div id="notesTab" class="tab-content active">
+        <div class="card">
+            <input type="text" id="noteTitle" placeholder="Başlık (Örn: DGS Matematik Notları)">
+            <textarea id="noteContent" rows="3" placeholder="Notunu buraya yaz..."></textarea>
+            <button onclick="addNote()" style="width: 100%;">+ Notu Kaydet</button>
+        </div>
+        <div id="notesList"></div>
+    </div>
+
+    <!-- 2. ÇİZİM SEKMESİ -->
+    <div id="drawTab" class="tab-content">
+        <div class="card">
+            <div class="canvas-tools">
+                <div class="color-picker-group">
+                    <div class="color-dot active" style="background:#0f172a;" onclick="setColor('#0f172a', this)"></div>
+                    <div class="color-dot" style="background:#ef4444;" onclick="setColor('#ef4444', this)"></div>
+                    <div class="color-dot" style="background:#2563eb;" onclick="setColor('#2563eb', this)"></div>
+                    <div class="color-dot" style="background:#16a34a;" onclick="setColor('#16a34a', this)"></div>
+                    <div class="color-dot" style="background:#ffffff; border:1px solid #94a3b8;" onclick="setColor('#ffffff', this)" title="Silgi"></div>
+                </div>
+                <input type="range" id="brushSize" min="2" max="20" value="4" style="width: 80px; margin:0; padding:0;">
+            </div>
+            <canvas id="drawCanvas"></canvas>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+                <button class="btn-secondary" onclick="clearCanvas()" style="flex:1;">Temizle</button>
+                <button onclick="saveDrawing()" style="flex:2;">Çizimi Kaydet</button>
+            </div>
+        </div>
+        <div class="saved-drawings" id="drawingsList"></div>
+    </div>
+
+    <!-- 3. HARCAMALAR SEKMESİ -->
+    <div id="expenseTab" class="tab-content">
+        <div class="summary-box">
+            <div class="sum-card">
+                <div class="sum-label">Bugün</div>
+                <div class="sum-val" id="todayTotal" style="color: var(--accent);">0 ₺</div>
+            </div>
+            <div class="sum-card">
+                <div class="sum-label">Genel Toplam</div>
+                <div class="sum-val" id="allTotal" style="color: var(--danger);">0 ₺</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <input type="text" id="expTitle" placeholder="Harcama adı (Örn: Kahve, Domino's)">
+            <div style="display:flex; gap:8px;">
+                <input type="number" id="expAmount" placeholder="Tutar (₺)" style="flex:1;">
+                <select id="expCat" style="flex:1;">
+                    <option value="Yemek">🍔 Yemek</option>
+                    <option value="Ulaşım">🚌 Ulaşım</option>
+                    <option value="Okul/Kırtasiye">📚 Okul</option>
+                    <option value="Keyif">🎮 Keyif</option>
+                    <option value="Diğer">📌 Diğer</option>
+                </select>
+            </div>
+            <button onclick="addExpense()" style="width: 100%;">+ Harcama Ekle</button>
+        </div>
+
+        <div class="card" id="expenseListCard">
+            <div id="expenseList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ALT MENÜ -->
+<nav class="bottom-nav">
+    <button class="nav-item active" onclick="switchTab('notesTab', this)">
+        <span class="nav-icon">📝</span>
+        <span>Notlar</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('drawTab', this)">
+        <span class="nav-icon">🎨</span>
+        <span>Çizim</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('expenseTab', this)">
+        <span class="nav-icon">💸</span>
+        <span>Harcamalar</span>
+    </button>
+</nav>
+
+<script>
+    // Tarih Ayarı
+    const todayStr = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+    const fullDateKey = new Date().toISOString().split('T')[0];
+    document.getElementById('todayDate').innerText = todayStr;
+
+    // Sekme Değiştirme
+    function switchTab(tabId, el) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        el.classList.add('active');
+        if(tabId === 'drawTab') resizeCanvas();
+    }
+
+    // --- NOTLAR ---
+    let notes = JSON.parse(localStorage.getItem('omer_notes') || '[]');
+    function renderNotes() {
+        const list = document.getElementById('notesList');
+        if(notes.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:var(--muted); margin-top:20px;">Henüz not eklemedin.</p>';
+            return;
+        }
+        list.innerHTML = notes.map((n, i) => `
+            <div class="card note-item">
+                <div class="note-header">
+                    <span class="note-title">${n.title || 'Başlıksız Not'}</span>
+                    <button class="btn-danger" onclick="deleteNote(${i})">Sil</button>
+                </div>
+                <div class="note-body">${n.content}</div>
+                <div class="note-date">${n.date}</div>
+            </div>
+        `).join('');
+    }
+    function addNote() {
+        const title = document.getElementById('noteTitle').value.trim();
+        const content = document.getElementById('noteContent').value.trim();
+        if(!content && !title) return;
+        notes.unshift({ title, content, date: new Date().toLocaleString('tr-TR') });
+        localStorage.setItem('omer_notes', JSON.stringify(notes));
+        document.getElementById('noteTitle').value = '';
+        document.getElementById('noteContent').value = '';
+        renderNotes();
+    }
+    function deleteNote(i) {
+        notes.splice(i, 1);
+        localStorage.setItem('omer_notes', JSON.stringify(notes));
+        renderNotes();
+    }
+
+    // --- ÇİZİM ---
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    let currentColor = '#0f172a';
+    let initialized = false;
+
+    function resizeCanvas() {
+        if(!initialized) {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = 360;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            initialized = true;
+        }
+    }
+    function setColor(color, el) {
+        currentColor = color;
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        el.classList.add('active');
+    }
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+    function startDraw(e) {
+        drawing = true;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+    }
+    function draw(e) {
+        if(!drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = document.getElementById('brushSize').value;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+    }
+    function stopDraw() { drawing = false; }
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', stopDraw);
+
+    function clearCanvas() {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    let drawings = JSON.parse(localStorage.getItem('omer_drawings') || '[]');
+    function saveDrawing() {
+        const dataUrl = canvas.toDataURL('image/png');
+        drawings.unshift({ img: dataUrl, date: todayStr });
+        localStorage.setItem('omer_drawings', JSON.stringify(drawings));
+        renderDrawings();
+        clearCanvas();
+    }
+    function deleteDrawing(i) {
+        drawings.splice(i, 1);
+        localStorage.setItem('omer_drawings', JSON.stringify(drawings));
+        renderDrawings();
+    }
+    function renderDrawings() {
+        const list = document.getElementById('drawingsList');
+        list.innerHTML = drawings.map((d, i) => `
+            <div class="drawing-card">
+                <img src="${d.img}" alt="Çizim">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.75rem; color:var(--muted);">
+                    <span>${d.date}</span>
+                    <button class="btn-danger" onclick="deleteDrawing(${i})">Sil</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // --- HARCAMALAR ---
+    let expenses = JSON.parse(localStorage.getItem('omer_expenses') || '[]');
+    function renderExpenses() {
+        const list = document.getElementById('expenseList');
+        let todaySum = 0;
+        let allSum = 0;
+        expenses.forEach(e => {
+            allSum += e.amount;
+            if(e.dateKey === fullDateKey) todaySum += e.amount;
+        });
+        document.getElementById('todayTotal').innerText = todaySum.toLocaleString('tr-TR') + ' ₺';
+        document.getElementById('allTotal').innerText = allSum.toLocaleString('tr-TR') + ' ₺';
+
+        if(expenses.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:var(--muted);">Henüz harcama eklemedin.</p>';
+            return;
+        }
+        list.innerHTML = expenses.map((e, i) => `
+            <div class="expense-row">
+                <div class="exp-info">
+                    <span class="exp-title">${e.title}</span>
+                    <span class="exp-cat">${e.cat} • ${e.date}</span>
+                </div>
+                <div class="exp-right">
+                    <span class="exp-amount">-${e.amount.toLocaleString('tr-TR')} ₺</span>
+                    <button class="btn-danger" onclick="deleteExpense(${i})">Sil</button>
+                </div>
+            </div>
+        `).join('');
+    }
+    function addExpense() {
+        const title = document.getElementById('expTitle').value.trim();
+        const amount = parseFloat(document.getElementById('expAmount').value);
+        const cat = document.getElementById('expCat').value;
+        if(!title || isNaN(amount)) return;
+        expenses.unshift({ title, amount, cat, date: todayStr, dateKey: fullDateKey });
+        localStorage.setItem('omer_expenses', JSON.stringify(expenses));
+        document.getElementById('expTitle').value = '';
+        document.getElementById('expAmount').value = '';
+        renderExpenses();
+    }
+    function deleteExpense(i) {
+        expenses.splice(i, 1);
+        localStorage.setItem('omer_expenses', JSON.stringify(expenses));
+        renderExpenses();
+    }
+
+    // Başlangıç Yüklemeleri
+    renderNotes();
+    renderDrawings();
+    renderExpenses();
+</script>
+</body>
+</html>
